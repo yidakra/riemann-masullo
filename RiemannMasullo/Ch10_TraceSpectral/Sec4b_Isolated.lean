@@ -7,6 +7,9 @@ import RiemannMasullo.Ch10_TraceSpectral.Sec1
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineMid
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineThree
+import RiemannMasullo.ForMathlib.Analysis.Fourier.PolynomialSamplingWeights
+import Mathlib.Analysis.Calculus.BumpFunction.Normed
+import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
 import RiemannMasullo.Ch10_TraceSpectral.Sec4b_StripSpacing
 
 /-! # The geometric part of the projective kernel in Theorem 10.4.3.5 -/
@@ -1828,5 +1831,115 @@ theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_compact_fourier
       (mul_le_mul_of_nonneg_right (le_max_left _ _) hlog)
   · exact (hm z z' hω₀ hz hne hclose (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hr.le) hpos) hiso).trans
       (mul_le_mul_of_nonneg_right (le_max_right _ _) hlog)
+
+section
+
+omit ha hχ he horder hb
+open TopologicalSpace
+open scoped ContDiff Distributions
+
+/-- The compact interval centered at two with radius one supports a smooth test
+of nonzero integral and avoids the origin. -/
+private theorem exists_punctured_test_nonzero_integral :
+    ∃ K : Compacts ℝ, 0 ∉ K ∧ ∃ φ : 𝓓_{K}(ℝ, ℂ), (∫ r : ℝ, φ r) ≠ 0 := by
+  let β : ContDiffBump (2 : ℝ) := ⟨1 / 2, 1, by norm_num, by norm_num⟩
+  let K : Compacts ℝ := ⟨Metric.closedBall 2 1, isCompact_closedBall _ _⟩
+  have hc : ContDiff ℝ (∞) (fun r : ℝ ↦ (β r : ℂ)) := Complex.ofRealCLM.contDiff.comp β.contDiff
+  have hK : Function.support (fun r : ℝ ↦ (β r : ℂ)) ⊆ K := by
+    intro r hr
+    have h : r ∈ Function.support β := fun h ↦ hr (by simp [h])
+    rw [β.support_eq] at h
+    exact Metric.ball_subset_closedBall h
+  let φ : 𝓓_{K}(ℝ, ℂ) := ContDiffMapSupportedIn.of_support_subset hc hK
+  refine ⟨K, ?_, φ, ?_⟩
+  · change ¬ dist (0 : ℝ) 2 ≤ 1
+    norm_num [Real.dist_eq]
+  · change (∫ r : ℝ, (β r : ℂ)) ≠ 0
+    rw [show (∫ r : ℝ, (β r : ℂ)) = ((∫ r : ℝ, β r : ℝ) : ℂ) from integral_ofReal]
+    exact Complex.ofReal_ne_zero.mpr (β.integral_pos (μ := volume)).ne'
+
+private theorem gapLog_le_two_sqrt {h : ℝ} (hh : 0 < h) :
+    h * (1 - Real.log h) ≤ 2 * Real.sqrt h := by
+  let u := Real.sqrt h
+  have hu : 0 < u := Real.sqrt_pos.mpr hh
+  have hu2 : u ^ 2 = h := Real.sq_sqrt hh.le
+  have hlog : Real.log h = 2 * Real.log u := by rw [← hu2, Real.log_pow]; norm_num
+  have hlogu := Real.log_le_sub_one_of_pos (inv_pos.mpr hu)
+  rw [Real.log_inv] at hlogu
+  have hmul := mul_le_mul_of_nonneg_right hlogu hu.le
+  rw [sub_mul, inv_mul_cancel₀ hu.ne', one_mul, neg_mul] at hmul
+  change h * (1 - Real.log h) ≤ 2 * u
+  rw [hlog, ← hu2]
+  nlinarith [mul_le_mul_of_nonneg_right hmul hu.le, sq_nonneg u]
+
+private theorem gap_lower_bound_of_inv_gapLog {h C p : ℝ} (hh : 0 < h) (hh1 : h ≤ 1)
+    (hC : 0 < C) (hp : 0 < p) (hb : (h * (1 - Real.log h))⁻¹ ≤ C * p) :
+    1 / (2 * C) ^ 2 ≤ h * p ^ 2 := by
+  have hl : 0 < h * (1 - Real.log h) := mul_pos hh (by linarith [Real.log_nonpos hh.le hh1])
+  have hsmall := (inv_le_iff_one_le_mul₀ hl).mp hb
+  have hm := hsmall.trans (mul_le_mul_of_nonneg_left (gapLog_le_two_sqrt hh) (mul_pos hC hp).le)
+  have hpow := pow_le_pow_left₀ zero_le_one hm 2
+  simp only [one_pow, mul_pow, Real.sq_sqrt hh.le] at hpow
+  apply (div_le_iff₀ (by positivity)).mpr
+  nlinarith only [hpow]
+
+end
+
+open scoped ContDiff Distributions in
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and order three,
+bounded geometric block sums for every test force inverse-polynomial
+separation in the height of every fixed character's isolated zero pairs. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_polynomial_spacing
+    (hline : α = 0) (hs3 : s = 3) {δ : ℝ} (hδ : 0 < δ)
+    (hall : ∀ ψ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F),
+      BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlockFor(ψ, z))))
+    (ω₀ : PontryaginDual (ideleClassNorm F).ker) :
+    ∃ c : ℝ, 0 < c ∧ ∃ N : ℕ, ∀ z z' : zeros(F, χ, a, α),
+      z.val.1 = ω₀ → z'.val.1 = z.val.1 → z' ≠ z →
+      (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+        δ ≤ |w.val.2.2 - z.val.2.2|) →
+      c ≤ |z'.val.2.2 - z.val.2.2| * (1 + |z.val.2.2|) ^ N := by
+  obtain ⟨J, hJ₀, φ₀, hφ₀⟩ := exists_punctured_test_nonzero_integral
+  obtain ⟨r, hr, hF⟩ := spectralStripGeometricKernel_blocks_bddAbove_line_three_compact_fourier a hα hs ha χ eχ e
+    x f hχ he horder hb hline hs3 hδ hall J.isCompact hJ₀
+  let Z := zeros(F, χ, a, α)
+  let gap (p : Z × Z) := |p.2.val.2.2 - p.1.val.2.2|
+  let r₀ := min r 1
+  have hr₀ : 0 < r₀ := lt_min hr zero_lt_one
+  let P := {p : Z × Z // p.1.val.1 = ω₀ ∧ p.2.val.1 = p.1.val.1 ∧ p.2 ≠ p.1 ∧
+    gap p ≤ r₀ ∧ (∀ w : Z, w.val.1 = p.1.val.1 → w ≠ p.1 → w ≠ p.2 →
+      δ ≤ |w.val.2.2 - p.1.val.2.2|)}
+  let t (p : P) := p.val.1.val.2.2
+  let W (p : P) := gap p.val * (1 - Real.log (gap p.val))
+  have hreal (z : Z) : z.val.2.1 = 0 := by
+    obtain ⟨hle, hge⟩ := z.property.1
+    linarith only [hle, hge, hline]
+  have hgp (p : P) : 0 < gap p.val := by
+    apply abs_pos.mpr
+    intro h
+    exact p.property.2.2.1 (Subtype.ext (Prod.ext p.property.2.1 (Prod.ext
+      ((hreal _).trans (hreal _).symm) (sub_eq_zero.mp h))))
+  have hW (p : P) : 0 < W p := mul_pos (hgp p) (by
+    linarith [Real.log_nonpos (hgp p).le (p.property.2.2.2.1.trans (min_le_right _ _))])
+  obtain ⟨C, hC, N, hN⟩ := polynomial_weight_of_pointwise_bounded_fourier J φ₀ hφ₀ t
+    (fun p : P ↦ (((W p)⁻¹ : ℝ) : ℂ)) (fun k ↦ by
+      obtain ⟨D, hD⟩ := hF ω₀ k k.contDiff k.tsupport_subset
+      refine ⟨D, forall_mem_range.mpr fun p ↦ ?_⟩
+      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (inv_pos.mpr (hW p)).le, inv_mul_eq_div]
+      apply (div_le_iff₀ (hW p)).mpr
+      exact hD _ _ p.property.1 p.property.2.1 p.property.2.2.1
+        (p.property.2.2.2.1.trans (min_le_left _ _)) p.property.2.2.2.2)
+  refine ⟨min r₀ (1 / (2 * C) ^ 2), lt_min hr₀ (by positivity), N * 2, fun z z' hz hz' hne hiso ↦ ?_⟩
+  by_cases h : gap (z, z') ≤ r₀
+  · let p : P := ⟨(z, z'), hz, hz', hne, h, hiso⟩
+    have hp := hN p
+    rw [Complex.norm_real, Real.norm_of_nonneg (inv_pos.mpr (hW p)).le] at hp
+    have hg := gap_lower_bound_of_inv_gapLog (hgp p) (h.trans (min_le_right _ _)) hC
+      (show 0 < (1 + |t p|) ^ N by positivity) hp
+    rw [← pow_mul] at hg
+    exact (min_le_right _ _).trans hg
+  · exact (min_le_left _ _).trans ((le_of_not_ge h).trans
+      (le_mul_of_one_le_right (abs_nonneg _) (one_le_pow₀ (by linarith [abs_nonneg z.val.2.2]))))
 
 end RiemannMasullo.Isolated
