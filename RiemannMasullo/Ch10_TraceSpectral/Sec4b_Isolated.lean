@@ -767,8 +767,9 @@ local notation "Θ₀" => globalThetaSobolev F a hI hs₀
 local notation "H(" F ", " a ", " hα ", " hs ")" =>
   spectralSobolevQuotient F a ((neg_nonpos.mpr hα).trans hα) (zero_le_one.trans (le_of_lt hs))
 local notation "Sₐ(" v ")" => ((Θ₀).quotientEquivOrthogonal v).val
-local notation "Aφ" => hardySobolevTestAction (ideleClassTamagawaMeasure F) (continuousIdeleClassNorm F)
-  (-α) α s hI hs₀ φ
+local notation "ambientTestAction(" ψ ")" => hardySobolevTestAction (ideleClassTamagawaMeasure F)
+  (continuousIdeleClassNorm F) (-α) α s hI hs₀ ψ
+local notation "Aφ" => ambientTestAction(φ)
 local notation "Gₐ" => geometricProjection (F := F) a hα hs₀
 local notation "Pₐ" => spectralProjection (F := F) a hα hs₀
 local notation "Dₐ" => spectralSobolevDualEmbedding F a hI hs₀
@@ -801,10 +802,11 @@ include ha hχ he horder hb
 
 local notation "jet(" z ", " m ")" =>
   (⟨((z).val.1, (z).val.2.1, (z).val.2.2, (m).val), (m).isLt⟩ : jets)
-local notation "geometricBlock(" z ")" =>
+local notation "geometricBlockFor(" ψ ", " z ")" =>
   (∑ m : Fin (jetCount(z)),
-    (⟨((f jet(z, m)).comp (Θ₀).mkQL).smulRight (Gₐ (Aφ (Sₐ(x jet(z, m))))),
+    (⟨((f jet(z, m)).comp (Θ₀).mkQL).smulRight (Gₐ (ambientTestAction(ψ) (Sₐ(x jet(z, m))))),
       smulRight_mem_nuclearEndomorphisms _ _⟩ : nuclearEndomorphisms _))
+local notation "geometricBlock(" z ")" => geometricBlockFor(φ, z)
 
 omit ha hχ he horder hb in
 private theorem spectralStripGeometricKernel_traceNorm_sum_le {W ι : Type*}
@@ -1719,6 +1721,31 @@ theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_spacing (hline :
   refine ⟨C, fun z z' hsame hne hclose hiso ↦ ?_⟩
   obtain ⟨m₀, m₀', hne', hiso', hrow⟩ :=
     spectralStripGeometricKernel_line_jets_of_le_three a hα hs φ ha χ eχ e x f hχ he horder hb hline hs3.le
+      (fun K ↦ hB ⟨K, rfl⟩) z z' hsame hne hiso
+  exact hC jet(z, m₀) jet(z', m₀') hsame hne' hclose hiso' hrow
+
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order three
+the finite geometric block bound forces a fixed outer Mellin difference to be
+`O(h (1 - log h))` beside an isolated pair of gap `h`. The allowed sampling
+radius is chosen before the test. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_fixed_offset (hline : α = 0)
+    (hs3 : s = 3) {δ : ℝ} (hδ : 0 < δ) :
+    ∃ d : ℝ, 0 < d ∧ ∀ r : ℝ, 0 < r → r ≤ d → ∀ ψ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F),
+      BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlockFor(ψ, z))) →
+      ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z'.val.1 = z.val.1 → z' ≠ z →
+        |z'.val.2.2 - z.val.2.2| ≤ r →
+        (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+          δ ≤ |w.val.2.2 - z.val.2.2|) →
+        ∀ t : ℝ, (t - z.val.2.2) * (z'.val.2.2 - z.val.2.2) ≤ 0 → |t - z.val.2.2| = r →
+          ‖lineMellin (χ z.val.1) ψ t - lineMellin (χ z.val.1) ψ z.val.2.2‖ ≤
+            C * (|z'.val.2.2 - z.val.2.2| * (1 - Real.log |z'.val.2.2 - z.val.2.2|)) := by
+  obtain ⟨d, hd, h⟩ := lineThree_fixed_core a hα hI hs₀ hline hs3 χ hχ x f hb hδ
+  refine ⟨d, hd, fun r hr hrd ψ ⟨B, hB⟩ ↦ ?_⟩
+  obtain ⟨C, hC⟩ := h r hr hrd ψ B
+  refine ⟨C, fun z z' hsame hne hclose hiso ↦ ?_⟩
+  obtain ⟨m₀, m₀', hne', hiso', hrow⟩ :=
+    spectralStripGeometricKernel_line_jets_of_le_three a hα hs ψ ha χ eχ e x f hχ he horder hb hline hs3.le
       (fun K ↦ hB ⟨K, rfl⟩) z z' hsame hne hiso
   exact hC jet(z, m₀) jet(z', m₀') hsame hne' hclose hiso' hrow
 
