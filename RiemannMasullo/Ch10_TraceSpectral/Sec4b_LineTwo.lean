@@ -37,7 +37,9 @@ of a norm section; the Cauchy estimate gives the same decay for its derivative o
 zeros of one angular type in a window of length one number at most a constant times
 `1 + κ + |k|` (Jensen), and the angular types that see the test are counted polynomially in `κ`.
 An arbitrary basepoint choice is compared with one trivial on a norm section by a translation of
-the heights of each angular type.
+the heights of each angular type. The argument uses the weight `½ e^{-2|t - γ|}` only through
+its nonnegativity and its polynomial moments, so it is stated for any such weight
+(`line_summable_sqrt_weightedEnergy`).
 -/
 
 @[expose] public noncomputable section
@@ -664,11 +666,11 @@ theorem lineMellin_C1 (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
     simp only [norm_mul, lineTwo_twist_line, Circle.norm_coe, Complex.norm_exp_ofReal_mul_I,
       pow_one, Complex.norm_real, Real.norm_eq_abs, mul_one]
 
-/-- The Fourier identity of `outputProfile_fourier`, for any continuous profile with a
-Cauchy-type bound. -/
-theorem outputProfile_fourier_of (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+/-- The Fourier identity of `outputProfile_fourier`, for any continuous, integrable and
+bounded profile. -/
+theorem outputProfile_fourier_of_integrable (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
     (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F)) (Mz : ℂ) {U : ℝ → ℂ}
-    (hUc : Continuous U) {K : ℝ} (hUb : ∀ τ, ‖U τ‖ ≤ K * (1 + τ ^ 2)⁻¹) :
+    (hUc : Continuous U) (hUi : Integrable U) {K : ℝ} (hUbd : ∀ τ, ‖U τ‖ ≤ K) :
     Measurable (outputProfile ψ φ Mz U) ∧ Continuous (outputProfile ψ φ Mz U) ∧
       Integrable (outputProfile ψ φ Mz U) ∧
       ∀ ξ : ℝ, ∫ τ, outputProfile ψ φ Mz U τ * Complex.exp (↑(ξ * τ) * Complex.I) =
@@ -678,15 +680,6 @@ theorem outputProfile_fourier_of (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) 
   have hφi : Integrable φ.val μ𝔽 := hφc.integrable_of_hasCompactSupport φ.property.2
   have hψc : Continuous fun y : C𝔽 ↦ (ψ y : ℂ) := continuous_subtype_val.comp ψ.continuous
   have hLc := lineTwo_continuous_logNorm (F := F)
-  have hUi : Integrable U := (integrable_inv_one_add_sq.const_mul K).mono' hUc.aestronglyMeasurable
-    (ae_of_all _ fun τ ↦ hUb τ)
-  have hUbd (τ : ℝ) : ‖U τ‖ ≤ |K| := by
-    have h1 : (1 + τ ^ 2)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (by nlinarith [sq_nonneg τ])
-    have h0 : (0 : ℝ) ≤ (1 + τ ^ 2)⁻¹ := by positivity
-    calc ‖U τ‖ ≤ K * (1 + τ ^ 2)⁻¹ := hUb τ
-      _ ≤ |K| * (1 + τ ^ 2)⁻¹ := mul_le_mul_of_nonneg_right (le_abs_self K) h0
-      _ ≤ |K| * 1 := mul_le_mul_of_nonneg_left h1 (abs_nonneg K)
-      _ = |K| := mul_one _
   let G : ℝ × C𝔽 → ℂ := fun p ↦ φ.val p.2 * (ψ p.2 : ℂ) * U (p.1 - L p.2)
   let T : ℝ → ℂ := fun τ ↦ ∫ y : C𝔽, φ.val y * (ψ y : ℂ) * U (τ - L y) ∂μ𝔽
   have hTG (τ : ℝ) : T τ = ∫ y, G (τ, y) ∂μ𝔽 := rfl
@@ -706,7 +699,7 @@ theorem outputProfile_fourier_of (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) 
       exact hφi.norm.mul_const _
   have hTi : Integrable T := hGi.integral_prod_left
   have hTc : Continuous T := by
-    refine continuous_of_dominated (F := fun τ y ↦ G (τ, y)) (bound := fun y ↦ ‖φ.val y‖ * |K|)
+    refine continuous_of_dominated (F := fun τ y ↦ G (τ, y)) (bound := fun y ↦ ‖φ.val y‖ * K)
       (fun τ ↦ (hGc.comp (continuous_const.prodMk continuous_id)).aestronglyMeasurable)
       (fun τ ↦ ae_of_all _ fun y ↦ ?_) (hφi.norm.mul_const _)
       (ae_of_all _ fun y ↦ hGc.comp (continuous_id.prodMk continuous_const))
@@ -781,6 +774,26 @@ theorem outputProfile_fourier_of (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) 
           ring
         rw [hM]
         ring
+
+/-- The Fourier identity of `outputProfile_fourier`, for any continuous profile with a
+Cauchy-type bound. -/
+theorem outputProfile_fourier_of (ψ : PontryaginDual (IdeleClassGroup (𝓞 F) F))
+    (φ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F)) (Mz : ℂ) {U : ℝ → ℂ}
+    (hUc : Continuous U) {K : ℝ} (hUb : ∀ τ, ‖U τ‖ ≤ K * (1 + τ ^ 2)⁻¹) :
+    Measurable (outputProfile ψ φ Mz U) ∧ Continuous (outputProfile ψ φ Mz U) ∧
+      Integrable (outputProfile ψ φ Mz U) ∧
+      ∀ ξ : ℝ, ∫ τ, outputProfile ψ φ Mz U τ * Complex.exp (↑(ξ * τ) * Complex.I) =
+        (lineMellin ψ φ ξ - Mz) * ∫ τ, U τ * Complex.exp (↑(ξ * τ) * Complex.I) := by
+  have hUi : Integrable U := (integrable_inv_one_add_sq.const_mul K).mono' hUc.aestronglyMeasurable
+    (ae_of_all _ fun τ ↦ hUb τ)
+  have hUbd (τ : ℝ) : ‖U τ‖ ≤ |K| := by
+    have h1 : (1 + τ ^ 2)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (by nlinarith [sq_nonneg τ])
+    have h0 : (0 : ℝ) ≤ (1 + τ ^ 2)⁻¹ := by positivity
+    calc ‖U τ‖ ≤ K * (1 + τ ^ 2)⁻¹ := hUb τ
+      _ ≤ |K| * (1 + τ ^ 2)⁻¹ := mul_le_mul_of_nonneg_right (le_abs_self K) h0
+      _ ≤ |K| * 1 := mul_le_mul_of_nonneg_left h1 (abs_nonneg K)
+      _ = |K| := mul_one _
+  exact outputProfile_fourier_of_integrable ψ φ Mz hUc hUi hUbd
 
 /-- The angular Fourier transform of the output profile of the candidate lift is the
 Mellin transform minus its value at the zero, times the transform of the profile (Fubini). No
@@ -960,24 +973,23 @@ private theorem lineTwo_integrable_pow_mul_exp_neg_abs (N : ℕ) :
     _ = ((2 * N + 2).factorial : ℝ) * (Real.exp (1 + |σ|) * Real.exp (-2 * |σ|)) := by ring
     _ ≤ ((2 * N + 2).factorial : ℝ) * Real.exp 1 := mul_le_mul_of_nonneg_left h2 (by positivity)
 
-/-- If `‖G t‖ ≤ B / (1 + κ + |t + c|) ^ N`, then the square root of the half energy of `G`
-against `e^{-2|t - γ|}` is at most `B √I / (1 + κ + |γ + c|) ^ N`, where `I` is the integral
-of `(1 + |σ|) ^ (2 N) e^{-2|σ|}`. The proof uses Peetre's inequality
+/-- If `‖G t‖ ≤ B / (1 + κ + |t + c|) ^ N`, then the square root of the energy of `G`
+against a nonnegative weight `w (t - γ)` is at most `B √I / (1 + κ + |γ + c|) ^ N`, where `I` is
+the integral of `(1 + |σ|) ^ (2 N) w σ`. The proof uses Peetre's inequality
 `1 + κ + |γ + c| ≤ (1 + κ + |t + c|) (1 + |t - γ|)`. -/
-private theorem lineTwo_sqrt_energy_le_of_decay (N : ℕ) {G : ℝ → ℂ} {B κ c γ : ℝ}
+private theorem line_sqrt_energy_le_of_decay (N : ℕ) {w : ℝ → ℝ} (hw0 : ∀ σ, 0 ≤ w σ)
+    (hwi : Integrable fun σ : ℝ ↦ (1 + |σ|) ^ (2 * N) * w σ) {G : ℝ → ℂ} {B κ c γ : ℝ}
     (hB : 0 ≤ B) (hκ : 0 ≤ κ) (hG : ∀ t, ‖G t‖ ≤ B / (1 + κ + |t + c|) ^ N) :
-    Real.sqrt ((1 / 2 : ℝ) * ∫ t : ℝ, ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|)) ≤
-      B * Real.sqrt (∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * Real.exp (-2 * |σ|)) /
-        (1 + κ + |γ + c|) ^ N := by
+    Real.sqrt (∫ t : ℝ, ‖G t‖ ^ 2 * w (t - γ)) ≤
+      B * Real.sqrt (∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * w σ) / (1 + κ + |γ + c|) ^ N := by
   have hY : 0 < 1 + κ + |γ + c| := by positivity
-  have hq : Integrable (fun t : ℝ ↦ (1 + |t - γ|) ^ (2 * N) * Real.exp (-2 * |t - γ|)) :=
-    (lineTwo_integrable_pow_mul_exp_neg_abs N).comp_sub_right γ
-  have hqI : ∫ t : ℝ, (1 + |t - γ|) ^ (2 * N) * Real.exp (-2 * |t - γ|) =
-      ∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * Real.exp (-2 * |σ|) :=
-    integral_sub_right_eq_self (fun σ : ℝ ↦ (1 + |σ|) ^ (2 * N) * Real.exp (-2 * |σ|)) γ
-  have hle : ∀ t : ℝ, ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|) ≤
-      (B / (1 + κ + |γ + c|) ^ N) ^ 2 *
-        ((1 + |t - γ|) ^ (2 * N) * Real.exp (-2 * |t - γ|)) := by
+  have hq : Integrable (fun t : ℝ ↦ (1 + |t - γ|) ^ (2 * N) * w (t - γ)) :=
+    hwi.comp_sub_right γ
+  have hqI : ∫ t : ℝ, (1 + |t - γ|) ^ (2 * N) * w (t - γ) =
+      ∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * w σ :=
+    integral_sub_right_eq_self (fun σ : ℝ ↦ (1 + |σ|) ^ (2 * N) * w σ) γ
+  have hle : ∀ t : ℝ, ‖G t‖ ^ 2 * w (t - γ) ≤
+      (B / (1 + κ + |γ + c|) ^ N) ^ 2 * ((1 + |t - γ|) ^ (2 * N) * w (t - γ)) := by
     intro t
     have hX : 0 < 1 + κ + |t + c| := by positivity
     have hpeetre : 1 + κ + |γ + c| ≤ (1 + κ + |t + c|) * (1 + |t - γ|) := by
@@ -993,22 +1005,16 @@ private theorem lineTwo_sqrt_energy_le_of_decay (N : ℕ) {G : ℝ → ℂ} {B �
         _ = B * (1 + |t - γ|) ^ N * (1 + κ + |t + c|) ^ N := by rw [mul_pow]; ring
     have hG2 : ‖G t‖ ^ 2 ≤ (B / (1 + κ + |γ + c|) ^ N * (1 + |t - γ|) ^ N) ^ 2 :=
       pow_le_pow_left₀ (norm_nonneg _) ((hG t).trans hXY) 2
-    calc ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|) ≤
-          (B / (1 + κ + |γ + c|) ^ N * (1 + |t - γ|) ^ N) ^ 2 * Real.exp (-2 * |t - γ|) :=
-          mul_le_mul_of_nonneg_right hG2 (Real.exp_pos _).le
+    calc ‖G t‖ ^ 2 * w (t - γ) ≤
+          (B / (1 + κ + |γ + c|) ^ N * (1 + |t - γ|) ^ N) ^ 2 * w (t - γ) :=
+          mul_le_mul_of_nonneg_right hG2 (hw0 _)
       _ = _ := by ring
-  have hint : ∫ t : ℝ, ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|) ≤
-      (B / (1 + κ + |γ + c|) ^ N) ^ 2 *
-        ∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * Real.exp (-2 * |σ|) := by
+  have hint : ∫ t : ℝ, ‖G t‖ ^ 2 * w (t - γ) ≤
+      (B / (1 + κ + |γ + c|) ^ N) ^ 2 * ∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * w σ := by
     rw [← hqI, ← integral_const_mul]
-    exact integral_mono_of_nonneg (ae_of_all _ fun t ↦ by positivity) (hq.const_mul _)
-      (ae_of_all _ hle)
-  have h0 : 0 ≤ ∫ t : ℝ, ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|) :=
-    integral_nonneg fun t ↦ by positivity
-  have hhalf : (1 / 2 : ℝ) * ∫ t : ℝ, ‖G t‖ ^ 2 * Real.exp (-2 * |t - γ|) ≤
-      (B / (1 + κ + |γ + c|) ^ N) ^ 2 *
-        ∫ σ : ℝ, (1 + |σ|) ^ (2 * N) * Real.exp (-2 * |σ|) := by linarith
-  refine (Real.sqrt_le_sqrt hhalf).trans_eq ?_
+    exact integral_mono_of_nonneg (ae_of_all _ fun t ↦ mul_nonneg (sq_nonneg _) (hw0 _))
+      (hq.const_mul _) (ae_of_all _ hle)
+  refine (Real.sqrt_le_sqrt hint).trans_eq ?_
   rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (div_nonneg hB (pow_pos hY N).le),
     div_mul_eq_mul_div]
 
@@ -1129,17 +1135,21 @@ private theorem lineTwo_deriv_lineMellin_shift (φ : BruhatCompactSupport C𝔽)
   exact deriv_comp_add_const (fun v : ℝ ↦ ∫ g : C𝔽,
     φ.val g * ideleClassNormTwist ψ ((v : ℂ) * Complex.I) g ∂μ𝔽) c t
 
-/-- The square roots of the line energies of the zeros of the strip of half-width `α`, for an
-arbitrary basepoint choice, form a summable family. This is the hypothesis `hscalar` of
-`Isolated.spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`. -/
-theorem lineTwo_summable_sqrt_lineEnergy (a α : ℝ) (φ : BruhatCompactSupport C𝔽)
-    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ) :
+/-- For a nonnegative weight `w` with finite moments `∫ (1 + |σ|) ^ (2 N) w σ` of every order,
+the square roots of the energies `∫ ‖M_z′ t‖² w (t − γ_z) dt` of the zeros of the strip of
+half-width `α`, for an arbitrary basepoint choice, form a summable family. Here `M_z` is the
+Mellin transform of the test on the line, twisted by the angular type of `z`, and `γ_z` is the
+ordinate of `z`. Only the moments of `w` enter, not its shape. -/
+theorem line_summable_sqrt_weightedEnergy (a α : ℝ) (φ : BruhatCompactSupport C𝔽)
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ)
+    (w : ℝ → ℝ) (hw0 : ∀ σ, 0 ≤ w σ)
+    (hwi : ∀ N : ℕ, Integrable fun σ : ℝ ↦ (1 + |σ|) ^ (2 * N) * w σ) :
     Summable (fun z : {z : PontryaginDual C₁ × ℝ × ℝ // z.2.1 ∈ Icc (-α) α ∧
         0 < meromorphicOrderAt (continuedCompletedHeckeL (χ z.1))
           (((a + z.2.1 : ℝ) : ℂ) + (z.2.2 : ℂ) * Complex.I)} ↦
-      Real.sqrt ((1 / 2 : ℝ) * ∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : C𝔽,
+      Real.sqrt (∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : C𝔽,
         φ.val g * ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂μ𝔽) t‖ ^ 2 *
-          Real.exp (-2 * |t - z.val.2.2|))) := by
+          w (t - z.val.2.2))) := by
   classical
   -- A norm section and a basepoint choice trivial on its image.
   let q : IdeleGroup (𝓞 F) F →ₜ* C𝔽 := ⟨QuotientGroup.mk' _, continuous_quotient_mk'⟩
@@ -1174,7 +1184,7 @@ theorem lineTwo_summable_sqrt_lineEnergy (a α : ℝ) (φ : BruhatCompactSupport
     exact DFunLike.congr_fun h x
   refine lineTwo_summable_of_windowCount (fun z ↦ z.val.1) (fun z ↦ z.val.2.2 + sh z.val.1) _
     (fun z ↦ Real.sqrt_nonneg _) S (fun ω ↦ κ (χ₀ ω)) (fun ω _ ↦ hκ0 _) Cc d ?_ (4 * CJ')
-    (2 ^ (d + 4) * K * Real.sqrt (∫ s : ℝ, (1 + |s|) ^ (2 * (d + 4)) * Real.exp (-2 * |s|)))
+    (2 ^ (d + 4) * K * Real.sqrt (∫ s : ℝ, (1 + |s|) ^ (2 * (d + 4)) * w s))
     (mul_nonneg (mul_nonneg (by positivity) hK0) (Real.sqrt_nonneg _)) ?_ ?_ ?_
   · -- The angular types that see the test, counted by their size.
     intro T
@@ -1279,7 +1289,7 @@ theorem lineTwo_summable_sqrt_lineEnergy (a α : ℝ) (φ : BruhatCompactSupport
     intro z _
     have hd : Differentiable ℂ (M z.val.1) :=
       (spectralStripTest_mellin_iteratedDeriv (χ₀ z.val.1) φ).1
-    refine lineTwo_sqrt_energy_le_of_decay (d + 4)
+    refine line_sqrt_energy_le_of_decay (d + 4) hw0 (hwi (d + 4))
       (G := fun t ↦ deriv (fun u : ℝ ↦ ∫ g : C𝔽,
         φ.val g * ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂μ𝔽) t)
       (mul_nonneg (by positivity) hK0) (hκ0 (χ₀ z.val.1)) (c := sh z.val.1)
@@ -1297,11 +1307,35 @@ theorem lineTwo_summable_sqrt_lineEnergy (a α : ℝ) (φ : BruhatCompactSupport
       funext u
       rw [hsh]
       exact hM _
-    change Real.sqrt ((1 / 2 : ℝ) * ∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : C𝔽,
+    change Real.sqrt (∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : C𝔽,
         φ.val g * ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂μ𝔽) t‖ ^ 2 *
-          Real.exp (-2 * |t - z.val.2.2|)) = 0
+          w (t - z.val.2.2)) = 0
     rw [hfun]
     simp
+
+/-- The square roots of the line energies of the zeros of the strip of half-width `α`, for an
+arbitrary basepoint choice, form a summable family. This is the hypothesis `hscalar` of
+`Isolated.spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`: the case
+`w = ½ e^{-2|·|}` of `line_summable_sqrt_weightedEnergy`. -/
+theorem lineTwo_summable_sqrt_lineEnergy (a α : ℝ) (φ : BruhatCompactSupport C𝔽)
+    (χ : PontryaginDual C₁ → PontryaginDual C𝔽) (hχ : IsSpectralBasepointChoice χ) :
+    Summable (fun z : {z : PontryaginDual C₁ × ℝ × ℝ // z.2.1 ∈ Icc (-α) α ∧
+        0 < meromorphicOrderAt (continuedCompletedHeckeL (χ z.1))
+          (((a + z.2.1 : ℝ) : ℂ) + (z.2.2 : ℂ) * Complex.I)} ↦
+      Real.sqrt ((1 / 2 : ℝ) * ∫ t : ℝ, ‖deriv (fun u : ℝ ↦ ∫ g : C𝔽,
+        φ.val g * ideleClassNormTwist (χ z.val.1) ((u : ℂ) * Complex.I) g ∂μ𝔽) t‖ ^ 2 *
+          Real.exp (-2 * |t - z.val.2.2|))) := by
+  refine (line_summable_sqrt_weightedEnergy a α φ χ hχ (fun σ ↦ (1 / 2 : ℝ) * Real.exp (-2 * |σ|))
+    (fun σ ↦ by positivity) fun N ↦ ?_).congr fun z ↦ ?_
+  · refine ((lineTwo_integrable_pow_mul_exp_neg_abs N).const_mul (1 / 2 : ℝ)).congr
+      (ae_of_all _ fun σ ↦ ?_)
+    dsimp only
+    ring
+  · rw [← integral_const_mul]
+    congr 1
+    refine integral_congr_ae (ae_of_all _ fun t ↦ ?_)
+    dsimp only
+    ring
 
 end Transport
 
