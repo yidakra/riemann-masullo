@@ -2,6 +2,11 @@ module
 
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineMid
 import RiemannMasullo.ForMathlib.Analysis.Fourier.BesselKernelEndpoint
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
+import RiemannMasullo.Ch09_HardySobolev.Sec3
+import RiemannMasullo.Ch04_PeriodicSchauderBases.Sec5
+import RiemannMasullo.AppD_SchwartzBruhat.Sec1c
+import RiemannMasullo.Ch10_TraceSpectral.Sec1
 
 /-! # The geometric block spacing obstruction at order three
 
@@ -440,6 +445,102 @@ theorem lineThree_fixed_core (a : ℝ) {α s : ℝ} (hα : 0 ≤ α) (hI : -α �
   change y ≤ (K * (B₁ * r) + B) / b * (h * (1 - Real.log h))
   calc y ≤ ((K * (B₁ * r) + B) * (h * (1 - Real.log h))) / b := (le_div_iff₀ hbp).mpr hy'
     _ = _ := by ring
+
+open scoped ContDiff
+
+/-- Every compact smooth real-line profile, twisted by the inverse angular character,
+is an admissible test with the prescribed ordinary Fourier transform. -/
+private theorem lineMellin_exists_radialFourier (η : PontryaginDual C𝔽) (k : ℝ → ℂ)
+    (hk : ContDiff ℝ (∞) k) (hc : HasCompactSupport k) :
+    ∃ ψ : BruhatCompactSupport C𝔽, ∀ t : ℝ, lineMellin η ψ t =
+      (lineTwoScalar F : ℂ) * ∫ r : ℝ, k r * Complex.exp (↑(t * r) * Complex.I) := by
+  let m := continuousIdeleClassNorm F
+  let ℓ := (positiveRealLogEquiv : ℝ≥0ˣ →ₜ* Multiplicative ℝ).comp m
+  have hp : IsProperMap ℓ :=
+    positiveRealLogEquiv.toHomeomorph.isProperMap.comp (isProperMap_ideleClassNorm F)
+  have hl (x : C𝔽) : (ℓ x).toAdd = logIdeleClassNorm F x := positiveRealLogEquiv_apply _
+  have hck : HasCompactSupport (fun x : C𝔽 ↦ k (logIdeleClassNorm F x)) := by
+    refine HasCompactSupport.intro (hp.isCompact_preimage (K := tsupport k) hc.isCompact) fun x hx ↦ ?_
+    apply image_eq_zero_of_notMem_tsupport
+    intro hkx
+    apply hx
+    change (ℓ x).toAdd ∈ tsupport k
+    rwa [hl x]
+  have hη := (mem_bruhatSmoothSubmodule_iff _).mp
+    (pontryaginDual_mem_bruhatSmooth (G := C𝔽) (η⁻¹ : PontryaginDual C𝔽))
+  have hrad := isBruhatSmooth_logProfile (G := C𝔽) m hk
+  let ψ : BruhatCompactSupport C𝔽 :=
+    ⟨fun x ↦ ((η⁻¹ : PontryaginDual C𝔽) x : ℂ) * k (logIdeleClassNorm F x),
+      (mem_bruhatSmoothSubmodule_iff _).mpr fun p ↦
+        isBruhatContDiff_mul (hη p) (hrad p), hck.mul_left⟩
+  refine ⟨ψ, fun t ↦ ?_⟩
+  have h := lineTwo_jet_pairing η t ψ.val k hk.continuous.measurable (Filter.Eventually.of_forall fun x ↦ ?_)
+  · simpa only [lineMellin, spectralZeroJet, pow_zero, mul_one, Complex.ofReal_zero, zero_add] using h
+  · change (↑((η x)⁻¹) : ℂ) * _ = _
+    rw [Circle.coe_inv_eq_conj, Complex.star_def]
+
+/-- A Fourier value is the Mellin difference of a single compact test whenever
+the finite-difference factor has no zero on the profile's support. -/
+theorem lineMellin_exists_radialFourier_difference (η : PontryaginDual C𝔽) (e : ℝ)
+    (k : ℝ → ℂ) (hk : ContDiff ℝ (∞) k) (hc : HasCompactSupport k)
+    (he : ∀ r ∈ tsupport k, Complex.exp (↑(e * r) * Complex.I) ≠ 1) :
+    ∃ ψ : BruhatCompactSupport C𝔽, ∀ t : ℝ, lineMellin η ψ (t + e) - lineMellin η ψ t =
+      (lineTwoScalar F : ℂ) * ∫ r : ℝ, k r * Complex.exp (↑(t * r) * Complex.I) := by
+  let f (r : ℝ) := Complex.exp (↑(e * r) * Complex.I) - 1
+  let v (r : ℝ) := k r / f r
+  have hf : ContDiff ℝ (∞) f := by
+    exact (Complex.contDiff_exp.comp
+      ((Complex.ofRealCLM.contDiff.comp (contDiff_const.mul contDiff_id)).mul contDiff_const)).sub contDiff_const
+  have hv : ContDiff ℝ (∞) v := contDiff_iff_contDiffAt.mpr fun r ↦ by
+    by_cases hr : r ∈ tsupport k
+    · have hf₀ : f r ≠ 0 := sub_ne_zero.mpr (he r hr)
+      simpa only [v, div_eq_mul_inv] using hk.contDiffAt.mul (hf.contDiffAt.fun_inv hf₀)
+    · apply (contDiffAt_const (c := (0 : ℂ))).congr_of_eventuallyEq
+      filter_upwards [notMem_tsupport_iff_eventuallyEq.mp hr] with u hu
+      simp [v, show k u = 0 from hu]
+  have hvc : HasCompactSupport v := by
+    exact HasCompactSupport.intro hc.isCompact fun r hr ↦ by simp [v, image_eq_zero_of_notMem_tsupport hr]
+  obtain ⟨ψ, hψ⟩ := lineMellin_exists_radialFourier η v hv hvc
+  refine ⟨ψ, fun t ↦ ?_⟩
+  have hi (w : ℝ) : Integrable (fun r ↦ v r * Complex.exp (↑(w * r) * Complex.I)) :=
+    (show Continuous (fun r ↦ v r * Complex.exp (↑(w * r) * Complex.I)) by fun_prop).integrable_of_hasCompactSupport
+      (hvc.mul_right)
+  rw [hψ, hψ, ← mul_sub, ← integral_sub (hi _) (hi _)]
+  congr 1
+  apply integral_congr_ae
+  filter_upwards with r
+  have hphase : Complex.exp (↑((t + e) * r) * Complex.I) =
+      Complex.exp (↑(t * r) * Complex.I) * Complex.exp (↑(e * r) * Complex.I) := by
+    rw [← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  rw [hphase]
+  by_cases hr : r ∈ tsupport k
+  · have hf0 : f r ≠ 0 := sub_ne_zero.mpr (he r hr)
+    change v r * (_ * _) - v r * _ = _
+    calc _ = (k r / f r * f r) * Complex.exp (↑(t * r) * Complex.I) := by dsimp [v, f]; ring
+         _ = _ := by rw [div_mul_cancel₀ _ hf0]
+  · simp [v, image_eq_zero_of_notMem_tsupport hr]
+/-- A compact subset of the punctured log line avoids every nonzero period of
+the multiplier for all sufficiently small nonzero offsets. -/
+theorem lineMellin_exists_nonresonant_offset {K : Set ℝ} (hK : IsCompact K) (h0 : 0 ∉ K) :
+    ∃ d : ℝ, 0 < d ∧ ∀ e : ℝ, e ≠ 0 → |e| ≤ d →
+      ∀ r ∈ K, Complex.exp (↑(e * r) * Complex.I) ≠ 1 := by
+  obtain ⟨M, hM⟩ := hK.bddAbove_image (continuous_abs.continuousOn)
+  refine ⟨Real.pi / (|M| + 1), by positivity, fun e he hed r hr hper ↦ ?_⟩
+  have hrM : |r| < |M| + 1 :=
+    lt_of_le_of_lt ((hM ⟨r, hr, rfl⟩).trans (le_abs_self M)) (by linarith)
+  have hmag : |e * r| < Real.pi := by
+    rw [abs_mul]
+    exact (mul_lt_mul_of_pos_left hrM (abs_pos.mpr he)).trans_le ((le_div_iff₀ (by positivity)).mp hed)
+  have harg := abs_lt.mp hmag
+  have him : (↑(e * r) * Complex.I : ℂ).im = e * r := by simp
+  have hl := Complex.log_exp (x := (↑(e * r) * Complex.I : ℂ)) (by simpa only [him] using harg.1)
+    (by simpa only [him] using harg.2.le)
+  rw [hper, Complex.log_one] at hl
+  have hz : e * r = 0 := by simpa [him] using congrArg Complex.im hl.symm
+  exact h0 ((mul_eq_zero.mp hz).resolve_left he ▸ hr)
 
 end Adelic
 end RiemannMasullo

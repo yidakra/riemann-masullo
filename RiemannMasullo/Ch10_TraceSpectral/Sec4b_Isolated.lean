@@ -1749,4 +1749,84 @@ theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_fixed_offset (hl
       (fun K ↦ hB ⟨K, rfl⟩) z z' hsame hne hiso
   exact hC jet(z, m₀) jet(z', m₀') hsame hne' hclose hiso' hrow
 
+open scoped ContDiff in
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 10.4.3.5(2), p. 472. If the geometric block sums are bounded
+for every compact test at order three, ordinary Fourier values of each fixed
+smooth profile are small at isolated pairs of any fixed character. The
+signed offset must be outward and its finite-difference multiplier must
+be nonzero on the profile's support. -/
+private theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_radial_fourier
+    (hline : α = 0) (hs3 : s = 3) {δ : ℝ} (hδ : 0 < δ)
+    (hall : ∀ ψ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F),
+      BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlockFor(ψ, z)))) :
+    ∃ d : ℝ, 0 < d ∧ ∀ e₀ : ℝ, e₀ ≠ 0 → |e₀| ≤ d → ∀ ω₀ : PontryaginDual (ideleClassNorm F).ker,
+      ∀ k : ℝ → ℂ, ContDiff ℝ (∞) k → HasCompactSupport k →
+      (∀ r ∈ tsupport k, Complex.exp (↑(e₀ * r) * Complex.I) ≠ 1) →
+      ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z.val.1 = ω₀ → z'.val.1 = z.val.1 → z' ≠ z →
+        |z'.val.2.2 - z.val.2.2| ≤ |e₀| → e₀ * (z'.val.2.2 - z.val.2.2) ≤ 0 →
+        (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+          δ ≤ |w.val.2.2 - z.val.2.2|) →
+        ‖∫ r : ℝ, k r * Complex.exp (↑(z.val.2.2 * r) * Complex.I)‖ ≤
+          C * (|z'.val.2.2 - z.val.2.2| * (1 - Real.log |z'.val.2.2 - z.val.2.2|)) := by
+  obtain ⟨d, hd, h⟩ := spectralStripGeometricKernel_blocks_bddAbove_line_three_fixed_offset a hα hs ha χ eχ e
+    x f hχ he horder hb hline hs3 hδ
+  refine ⟨d, hd, fun e₀ he₀ hed ω₀ k hk hkc hke ↦ ?_⟩
+  obtain ⟨ψ, hψ⟩ := lineMellin_exists_radialFourier_difference (χ ω₀) e₀ k hk hkc hke
+  obtain ⟨C, hC⟩ := h |e₀| (abs_pos.mpr he₀) hed ψ (hall ψ)
+  refine ⟨C / lineTwoScalar F, fun z z' hω₀ hz hne hclose hside hiso ↦ ?_⟩
+  have hbound := hC z z' hz hne hclose hiso (z.val.2.2 + e₀)
+    (by simpa only [add_sub_cancel_left] using hside) (by rw [add_sub_cancel_left])
+  rw [hω₀, hψ, norm_mul, Complex.norm_real, Real.norm_of_nonneg (lineTwoScalar_pos (F := F)).le] at hbound
+  calc
+    _ ≤ (C * _) / (lineTwoScalar F : ℝ) :=
+      (le_div_iff₀ (lineTwoScalar_pos (F := F))).mpr ((mul_comm _ _).trans_le hbound)
+    _ = _ := by ring
+
+open scoped ContDiff in
+set_option maxHeartbeats 800000 in
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At order three the universal block
+bound controls every smooth Fourier profile on a fixed compact subset of
+the punctured log line, for either orientation of the isolated pair. The
+gap cutoff is uniform over all profiles with that support. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_three_compact_fourier
+    (hline : α = 0) (hs3 : s = 3) {δ : ℝ} (hδ : 0 < δ)
+    (hall : ∀ ψ : BruhatCompactSupport (IdeleClassGroup (𝓞 F) F),
+      BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlockFor(ψ, z))))
+    {J : Set ℝ} (hJ : IsCompact J) (h0 : 0 ∉ J) :
+    ∃ r : ℝ, 0 < r ∧ ∀ ω₀ : PontryaginDual (ideleClassNorm F).ker, ∀ k : ℝ → ℂ,
+      ContDiff ℝ (∞) k → tsupport k ⊆ J →
+      ∃ C : ℝ, ∀ z z' : zeros(F, χ, a, α), z.val.1 = ω₀ → z'.val.1 = z.val.1 → z' ≠ z →
+        |z'.val.2.2 - z.val.2.2| ≤ r →
+        (∀ w : zeros(F, χ, a, α), w.val.1 = z.val.1 → w ≠ z → w ≠ z' →
+          δ ≤ |w.val.2.2 - z.val.2.2|) →
+        ‖∫ u : ℝ, k u * Complex.exp (↑(z.val.2.2 * u) * Complex.I)‖ ≤
+          C * (|z'.val.2.2 - z.val.2.2| * (1 - Real.log |z'.val.2.2 - z.val.2.2|)) := by
+  obtain ⟨d, hd, h⟩ := spectralStripGeometricKernel_blocks_bddAbove_line_three_radial_fourier a hα hs ha χ eχ e
+    x f hχ he horder hb hline hs3 hδ hall
+  obtain ⟨b, hb', hbnd⟩ := lineMellin_exists_nonresonant_offset hJ h0
+  let r := min 1 (min b d)
+  have hr : 0 < r := lt_min zero_lt_one (lt_min hb' hd)
+  have hrd : r ≤ d := (min_le_right _ _).trans (min_le_right _ _)
+  have hrb : r ≤ b := (min_le_right _ _).trans (min_le_left _ _)
+  refine ⟨r, hr, fun ω₀ k hk hsub ↦ ?_⟩
+  have hc : HasCompactSupport k := hJ.of_isClosed_subset (isClosed_tsupport _) hsub
+  have hnegr : |-r| = r := (abs_neg r).trans (abs_of_pos hr)
+  have hposr := abs_of_pos hr
+  obtain ⟨Cp, hp⟩ := h r hr.ne' (hposr.trans_le hrd) ω₀ k hk hc
+    (fun u hu ↦ hbnd r hr.ne' (hposr.trans_le hrb) u (hsub hu))
+  obtain ⟨Cm, hm⟩ := h (-r) (neg_ne_zero.mpr hr.ne') (hnegr.trans_le hrd) ω₀ k hk hc
+    (fun u hu ↦ hbnd (-r) (neg_ne_zero.mpr hr.ne') (hnegr.trans_le hrb) u (hsub hu))
+  rw [hposr] at hp
+  rw [hnegr] at hm
+  refine ⟨max Cp Cm, fun z z' hω₀ hz hne hclose hiso ↦ ?_⟩
+  have hlog : 0 ≤ |z'.val.2.2 - z.val.2.2| * (1 - Real.log |z'.val.2.2 - z.val.2.2|) := by
+    apply mul_nonneg (abs_nonneg _)
+    linarith [Real.log_nonpos (abs_nonneg _) (hclose.trans (min_le_left _ _))]
+  rcases le_total (z'.val.2.2 - z.val.2.2) 0 with hneg | hpos
+  · exact (hp z z' hω₀ hz hne hclose (mul_nonpos_of_nonneg_of_nonpos hr.le hneg) hiso).trans
+      (mul_le_mul_of_nonneg_right (le_max_left _ _) hlog)
+  · exact (hm z z' hω₀ hz hne hclose (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hr.le) hpos) hiso).trans
+      (mul_le_mul_of_nonneg_right (le_max_right _ _) hlog)
+
 end RiemannMasullo.Isolated
