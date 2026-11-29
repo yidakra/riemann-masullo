@@ -2,6 +2,7 @@ module
 
 public import RiemannMasullo.Ch10_TraceSpectral.Sec4b
 import RiemannMasullo.Ch10_TraceSpectral.Sec1
+import RiemannMasullo.Ch10_TraceSpectral.Sec4b_LineTwo
 
 /-! # The geometric part of the projective kernel in Theorem 10.4.3.5 -/
 
@@ -929,6 +930,132 @@ theorem spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy
     _ ≤ Real.sqrt lineEnergy(z) := by
       simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       exact mul_le_of_le_one_left (Real.sqrt_nonneg _) (by exact_mod_cast hcount)
+
+omit ha he horder in
+/-- At width zero and order two the isometric lift of the basis vector at a strip zero is
+`conj (χ ω)` times the hat profile of the log norm, with nodes at the ordinate and at its two
+neighbours on the component. -/
+private theorem lineTwo_section_profile (hline : α = 0) (htwo : s = 2) (z : zeros(F, χ, a, α))
+    (m : Fin (jetCount(z))) :
+    ∃ tm tp : ℝ, tm ≤ z.val.2.2 ∧ z.val.2.2 ≤ tp ∧
+      (Sₐ(x jet(z, m)) : IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+        fun y ↦ star ((χ z.val.1) y : ℂ) *
+          hatProfile (lineTwoScalar F) z.val.2.2 tm tp (logIdeleClassNorm F y) :=
+  lineTwo_section_profile_core a hα hI hs₀ χ hχ x f hb jet(z, m) hline htwo
+
+omit ha hχ he horder hb in
+/-- Convolution by the test of a vector `conj (χ ω) · (U ∘ L)`, minus the Mellin value
+at the zero, is `conj (χ ω)` times the output profile, almost everywhere. -/
+private theorem lineTwo_output_ae (z : zeros(F, χ, a, α)) (v : CompactIntervalSobolev
+      (ideleClassTamagawaMeasure F) (logIdeleClassNorm F) (-α) α s) (U : ℝ → ℂ)
+    (hv : (v : IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+      fun y ↦ star ((χ z.val.1) y : ℂ) * U (logIdeleClassNorm F y)) :
+    ((Aφ v - mellinAt(z) • v : CompactIntervalSobolev
+      (ideleClassTamagawaMeasure F) (logIdeleClassNorm F) (-α) α s) :
+        IdeleClassGroup (𝓞 F) F → ℂ) =ᵐ[ideleClassTamagawaMeasure F]
+      fun y ↦ star ((χ z.val.1) y : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) U (logIdeleClassNorm F y) := by
+  have hac := lineTwo_ac (F := F) α s
+  have hA := hardySobolevTestAction_apply (ideleClassTamagawaMeasure F) (continuousIdeleClassNorm F)
+    (-α) α s hI hs₀ φ v
+  have hconv (x₀ : IdeleClassGroup (𝓞 F) F) :
+      lcaConvolution (ideleClassTamagawaMeasure F) φ.val v x₀ =
+        star ((χ z.val.1) x₀ : ℂ) * ∫ y, φ.val y * ((χ z.val.1) y : ℂ) *
+          U (logIdeleClassNorm F x₀ - logIdeleClassNorm F y) ∂ideleClassTamagawaMeasure F := by
+    have hq := (quasiMeasurePreserving_div_left (ideleClassTamagawaMeasure F) x₀).ae_eq_comp hv
+    unfold lcaConvolution
+    rw [← integral_const_mul]
+    refine integral_congr_ae (hq.mono fun y hy ↦ ?_)
+    simp only [Function.comp_apply] at hy
+    dsimp only
+    rw [show y⁻¹ * x₀ = x₀ / y by rw [div_eq_mul_inv, mul_comm], hy, lineTwo_star_char_div,
+      lineTwo_logNorm_div]
+    ring
+  filter_upwards [hac.ae_le (Lp.coeFn_sub (Aφ v) (mellinAt(z) • v)),
+    hac.ae_le (Lp.coeFn_smul (mellinAt(z)) v), hA, hv] with y h1 h2 h3 h4
+  rw [h1, Pi.sub_apply, h2, Pi.smul_apply, h3, hconv, h4, smul_eq_mul]
+  unfold outputProfile
+  ring
+
+omit ha he horder in
+/-- The hypothesis `henergy` of `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy` at
+width zero and order two, with constant exactly one. -/
+theorem lineTwo_henergy (hline : α = 0) (htwo : s = 2) :
+    ∀ (z : zeros(F, χ, a, α)) (m : Fin (jetCount(z))),
+      (‖(f jet(z, m)).comp (Θ₀).mkQL‖ *
+        ‖Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m))‖) ^ 2 ≤ lineEnergy(z) := by
+  intro z m
+  obtain ⟨tm, tp, hm, hp, hS⟩ :=
+    lineTwo_section_profile a hα hs χ x f hχ hb hline htwo z m
+  have hout := lineTwo_output_ae a hα hs φ χ z _ _ hS
+  have hc : (0 : ℝ) < lineTwoScalar F := lineTwoScalar_pos
+  have hz : z.val.2.1 = 0 := by
+    have h := z.property.1
+    have h1 := h.1
+    have h2 := h.2
+    linarith
+  have hMz : mellinAt(z) = lineMellin (χ z.val.1) φ z.val.2.2 := by
+    simp only [lineMellin, hz, Complex.ofReal_zero, zero_add]
+  obtain ⟨hWm, hWc, hWi, hWf⟩ :=
+    outputProfile_fourier (χ z.val.1) φ mellinAt(z) (lineTwoScalar F) z.val.2.2 tm tp
+  have hnorm := lineTwo_norm_sq' (F := F) hline htwo (Aφ (Sₐ(x jet(z, m))) - mellinAt(z) • Sₐ(x jet(z, m)))
+    (fun y ↦ star ((χ z.val.1) y : ℂ)) (fun y ↦ by simp) _ hWm hout
+  have hfun := lineTwo_functional_norm_sq_le' a hα hI hs₀ χ jet(z, m) (f jet(z, m)) (hb.2 _)
+    hline htwo
+  obtain ⟨hMd, hMc, hMb⟩ := lineMellin_C1 (χ z.val.1) φ
+  have hV (ξ : ℝ) : ∫ τ, ((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ *
+        Complex.exp (↑(ξ * τ) * Complex.I) =
+      (lineMellin (χ z.val.1) φ ξ - lineMellin (χ z.val.1) φ z.val.2.2) *
+        (hatFn z.val.2.2 tm tp ξ : ℂ) := by
+    simp_rw [mul_assoc]
+    have hc' : ((lineTwoScalar F : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hc.ne'
+    rw [integral_const_mul, hWf ξ, fourier_hatProfile hc.ne', ← hMz]
+    push_cast
+    field_simp
+  have hhat := lineHatEnergy hMd hMc hMb hm hp
+    (V := fun τ ↦ ((lineTwoScalar F : ℝ) : ℂ) *
+      outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ)
+    (continuous_const.mul hWc) (hWi.const_mul _) hV
+  have hcW : ∫ τ, ‖((lineTwoScalar F : ℝ) : ℂ) *
+        outputProfile (χ z.val.1) φ mellinAt(z) (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ‖ ^ 2 *
+        (1 + τ ^ 2) =
+      (lineTwoScalar F : ℝ) ^ 2 * ∫ τ, ‖outputProfile (χ z.val.1) φ mellinAt(z)
+        (hatProfile (lineTwoScalar F) z.val.2.2 tm tp) τ‖ ^ 2 * (1 + τ ^ 2) := by
+    rw [← integral_const_mul]
+    refine integral_congr_ae (ae_of_all _ fun τ ↦ ?_)
+    dsimp only
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hc.le]
+    ring
+  rw [hcW] at hhat
+  exact lineTwo_constants_arith hfun hnorm hhat
+
+omit ha he horder hb in
+/-- The hypothesis `hscalar` of `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`:
+the square roots of the line energies of the strip zeros form a summable family, at every
+half-width `α`. The proof, `lineTwo_summable_sqrt_lineEnergy`, follows that of
+`spectralStripConvolution_exists_clusterBoundaryData`: the energies decay faster than any power
+of the height and of the size of the angular type, and Jensen's formula counts the zeros in
+each window of length one. -/
+theorem lineTwo_hscalar :
+    Summable (fun z : zeros(F, χ, a, α) ↦ Real.sqrt lineEnergy(z)) :=
+  lineTwo_summable_sqrt_lineEnergy a α φ χ hχ
+
+/-- Paper: Theorem 10.4.3.5(2), p. 472. At width zero and Sobolev order two, the finite sums of
+the blocks `R_z` of `spectralStripGeometricKernel_blocks_bddAbove`, over arbitrary finite sets
+of zeros of the strip, are bounded in trace norm.
+Deviation: This is the case `α = 0`, `s = 2` of the open statement
+`spectralStripGeometricKernel_blocks_bddAbove` (#7406), with the same conclusion; the other
+cases stay open.
+Reconstruction: The paper gives no estimate for the geometric component (p. 472). This is
+proved through the reduction `spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy`
+(#7481), whose two hypotheses are `lineTwo_henergy` and `lineTwo_hscalar`. Nothing in the Lean
+uses this statement; in the paper the general case is used on pp. 471–474. -/
+theorem spectralStripGeometricKernel_blocks_bddAbove_line_two (hline : α = 0) (htwo : s = 2) :
+    BddAbove (range fun K : Finset zeros(F, χ, a, α) ↦ traceNorm (∑ z ∈ K, geometricBlock(z))) :=
+  spectralStripGeometricKernel_blocks_bddAbove_of_lineEnergy a hα hs φ ha χ eχ e x f hχ he horder hb
+    hline htwo (lineTwo_henergy a hα hs φ χ x f hχ hb hline htwo) (lineTwo_hscalar a φ χ hχ)
+
 
 /-- Paper: Theorem 10.4.3.5(2), p. 472. For each zero `z` of the strip, let `R_z` be the
 finite-rank operator `v ↦ ∑ₘ f_{z,m}(q v) • P^geom_a(A(φ)(S_a x_{z,m}))` on the Sobolev space,
