@@ -16,6 +16,7 @@ import RiemannMasullo.AppC_LCTVS.Sec2a
 import RiemannMasullo.AppD_SchwartzBruhat.Sec1b
 import RiemannMasullo.AppB_AnalyticNT.Sec3
 import RiemannMasullo.ForMathlib.NumberTheory.NumberField.Completion.FinitePlace
+import RiemannMasullo.ForMathlib.Analysis.Complex.EulerFactorBounds
 
 /-! # Necessity of Laurent and outside-prime Euler bounds for the polar orbital basis
 
@@ -2272,6 +2273,108 @@ theorem sLocalPolarOrbital_singleOutsideDistance_bound_of_basis
     norm_pos_iff.mpr (sub_ne_zero.mpr (Ne.symm hne1))
   rw [inv_le_iff_one_le_mul₀' hpos, mul_comm] at hbd
   exact hbd
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363, using the first Laurent ratio on p. 349.
+If all outside places lie over a single rational prime, a polar Schauder basis forces
+simultaneous polynomial bounds for their individual Euler factors at repeated primary
+poles. The residue degrees and the angular phases can differ from place to place. -/
+theorem sLocalPolarOrbital_oneOutsidePrime_eulerBounds_of_basis
+    (p q : Vℚ) (ω : PontryaginDual J₁)
+    (hS : IsSaturatedPlaceSet S) (hp : (Sₚ(p)).Nonempty) (hPic : PicTrivial) (σ : ℕ ≃ Idx(p, ω))
+    (D : Idx(p, ω) → StrongDual ℂ (Q(p, ω))) (ψ : Idx(p, ω) → Q(p, ω))
+    (hD : ∀ (j : Idx(p, ω)) (x : Θₛ(ω)), D j (π(p, ω) x) =
+      sLocalOrbitalPrincipalPart (F := F) (S := S) (T := Sₚ(p)) (ω := ω) j x)
+    (hbasis : IsSchauderBasis (ψ ∘ σ) (D ∘ σ)) (χ : PontryaginDual Jₛ)
+    (hq : ∀ v : S, v.val ∉ Sₚ(p) → v.val ∈ Sₚ(q)) :
+    ∃ d : ℕ, ∃ C > (0 : ℝ), ∀ (v : S), v.val ∉ Sₚ(p) → ∀ (j : Idx(p, ω)) (s : ℂ),
+      j.val.2 ≠ 0 → j.val.1 = chart(χ) s →
+        ‖finiteLocalEulerFactor v.val (sLocalFiniteRestriction v j.val.1)‖ ≤ C * (1 + ‖s‖) ^ d := by
+  classical
+  let O := Finset.univ.filter fun w : S ↦ w.val ∉ Sₚ(p)
+  let f (w : S) := w.val.asIdeal.inertiaDeg (𝓞 ℚ)
+  let L := Real.log (q.asIdeal.absNorm : ℝ)
+  have hL : 0 < L := Real.log_pos (by exact_mod_cast HeightOneSpectrum.one_lt_absNorm q)
+  let X (s : ℂ) := Complex.exp (-(L : ℂ) * s)
+  let E (w : S) (s : ℂ) := finiteLocalEulerFactor w.val (sLocalFiniteRestriction w (chart(χ) s))
+  choose a ha using fun w : S ↦ finite_euler_geometric w ((circleToComplex).comp χ)
+  have hlog (w : S) (hw : w ∈ O) :
+      Real.log (w.val.asIdeal.absNorm : ℝ) = (f w : ℝ) * L := by
+    let : w.val.asIdeal.IsPrime := w.val.isPrime
+    have hwq := hq w (Finset.mem_filter.mp hw).2
+    let : w.val.asIdeal.LiesOver q.asIdeal :=
+      ⟨(congrArg HeightOneSpectrum.asIdeal ((mem_sLocalPrimaryPlaces q w.val).mp hwq).2).symm⟩
+    rw [← Ideal.absNorm_pow_inertiaDeg q.asIdeal w.val.asIdeal, Nat.cast_pow, Real.log_pow]
+  have hpow (w : S) (hw : w ∈ O) (s : ℂ) : E w s = (1 - a w * X s ^ f w)⁻¹ := by
+    rw [show E w s = _ from ha w s, hlog w hw]
+    dsimp only [X]
+    rw [← Complex.exp_nat_mul]
+    push_cast
+    ring_nf
+  have hf (w : S) (_hw : w ∈ O) : 0 < f w := by
+    let : w.val.asIdeal.IsPrime := w.val.isPrime
+    exact Ideal.inertiaDeg_pos w.val.asIdeal (𝓞 ℚ)
+  let b (w : S) (s : ℂ) := if E w s = 0 then 0 else 1 - E w s
+  let B (s : ℂ) := ∑ w ∈ O, (f w : ℂ) * b w s
+  have hfac (k : {k // k ∈ O}) : ∃ A > (0 : ℝ), ∀ s, ‖E k.val s‖ ≤ A * (1 + ‖B s‖) := by
+    obtain ⟨A, hA, h⟩ := Complex.exists_bound_eulerFactor_of_weighted_sum O f hf a k.val k.property
+    refine ⟨A, hA, fun s ↦ ?_⟩
+    rw [hpow k.val k.property]
+    refine (h (X s)).trans_eq ?_
+    congr 3
+    apply Finset.sum_congr rfl
+    intro w hw
+    simp [b, hpow w hw]
+  choose A hA hfactor using hfac
+  let M := 1 + ∑ k, A k
+  have hM : 0 < M :=
+    add_pos_of_pos_of_nonneg zero_lt_one (Finset.sum_nonneg fun k _ ↦ (hA k).le)
+  obtain ⟨d, C, hC, hsum⟩ :=
+    sLocalPolarOrbital_outsideEulerSum_bound_of_basis p ω hS hp hPic σ D ψ hD hbasis χ
+  refine ⟨d, M * (1 + C / L), by positivity, fun v hv j s hj hs ↦ ?_⟩
+  let k : {w // w ∈ O} := ⟨v, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hv⟩⟩
+  have hAM : A k ≤ M := (Finset.single_le_sum (f := A) (fun x _ ↦ (hA x).le)
+    (Finset.mem_univ k)).trans (by dsimp only [M]; linarith)
+  have he : (∑ w ∈ O, (Real.log (w.val.asIdeal.absNorm : ℝ) : ℂ) * b w s) = (L:ℂ) * B s := by
+    dsimp only [B]
+    rw [Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro w hw
+    rw [hlog w hw, Complex.ofReal_mul]
+    push_cast
+    ring
+  have hB := hsum j s hj hs
+  rw [hs] at hB
+  change ‖∑ w ∈ O, (Real.log (w.val.asIdeal.absNorm : ℝ) : ℂ) * b w s‖ ≤ _ at hB
+  rw [he, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hL] at hB
+  have hdiv : ‖B s‖ ≤ (C / L) * (1 + ‖s‖) ^ d := by
+    rw [div_mul_eq_mul_div, le_div_iff₀ hL, mul_comm (‖B s‖) L]
+    exact hB
+  have hone : 1 ≤ (1 + ‖s‖) ^ d := one_le_pow₀ (by linarith [norm_nonneg s])
+  rw [hs]
+  exact (hfactor k s).trans ((mul_le_mul hAM (by nlinarith [hdiv] : 1 + ‖B s‖ ≤ (1 + C / L) * (1 + ‖s‖) ^ d)
+    (by positivity) hM.le).trans_eq (mul_assoc ..).symm)
+
+/-- Paper: Theorem 7.3.3.4, pp. 360–363. In a stage with one outside rational prime,
+a Schauder basis forces the shifted polynomial distance bound for any unramified
+outside place at which the chosen primary center is regular. -/
+theorem sLocalPolarOrbital_oneOutsidePrime_distanceBound_of_basis
+    (p q : Vℚ) (ω : PontryaginDual J₁)
+    (hS : IsSaturatedPlaceSet S) (hp : (Sₚ(p)).Nonempty) (hPic : PicTrivial) (σ : ℕ ≃ Idx(p, ω))
+    (D : Idx(p, ω) → StrongDual ℂ (Q(p, ω))) (ψ : Idx(p, ω) → Q(p, ω))
+    (hD : ∀ (j : Idx(p, ω)) (x : Θₛ(ω)), D j (π(p, ω) x) =
+      sLocalOrbitalPrincipalPart (F := F) (S := S) (T := Sₚ(p)) (ω := ω) j x)
+    (hbasis : IsSchauderBasis (ψ ∘ σ) (D ∘ σ)) (χ : PontryaginDual Jₛ)
+    (hq : ∀ v : S, v.val ∉ Sₚ(p) → v.val ∈ Sₚ(q)) (v₀ : S) (hv₀ : v₀.val ∉ Sₚ(p))
+    (u : (v₀.val.adicCompletion F)ˣ) (hu : uniformizerNorm(v₀, u)) :
+    ∃ d : ℕ, ∃ C > (0 : ℝ), ∀ (j : Idx(p, ω)) (s : ℂ), j.val.2 ≠ 0 → j.val.1 = chart(χ) s →
+      (∀ y : (HeightOneSpectrum.adicCompletionIntegers F v₀.val)ˣ, sLocalFiniteRestriction v₀ j.val.1
+        (Units.map (HeightOneSpectrum.adicCompletionIntegers F v₀.val).subtype.toMonoidHom y) = 1) →
+      sLocalFiniteRestriction v₀ j.val.1 u ≠ 1 →
+      1 ≤ C * (1 + ‖s‖) ^ d * ‖1 - sLocalFiniteRestriction v₀ j.val.1 u‖ := by
+  obtain ⟨d, C, hC, h⟩ :=
+    sLocalPolarOrbital_oneOutsidePrime_eulerBounds_of_basis p q ω hS hp hPic σ D ψ hD hbasis χ hq
+  exact sLocalPolarOrbital_singleOutsideDistance_bound_of_basis p ω hS hp hPic σ D ψ hD hbasis χ v₀ hv₀ u hu
+    (fun v hv _ ↦ ⟨d, C, hC, h v hv⟩)
 
 end OutsideEulerNecessity
 
